@@ -86,6 +86,7 @@ pytest            # Linux bez displeje: QT_QPA_PLATFORM=offscreen pytest
 - **Odznak ⬆ vpravo nahoře / v ikoně lišty** – je dostupná nová verze; klik = aktualizace (stažení, ověření
   SHA-256, tichá instalace, restart). Volitelně plně automaticky (Nastavení → Obecné).
 - **Pravé tlačítko na řádku cíle** – detail a graf, testovat nyní, **traceroute**, **probudit (Wake-on-LAN)**
+- **Skenovat síť** – v menu widgetu: zařízení v místní síti (IP, název, MAC, výrobce, otevřené porty), přidání jako ping cíl, CSV
 - **Test rychlosti internetu** – v menu widgetu i v detailu cíle (stahování, nahrávání, odezva, jitter; servery Cloudflare)
 - **Wake-on-LAN** – MAC adresa se zadá u cíle (Nastavení → Ping cíle → Upravit; tlačítko „Zjistit“ ji přečte z ARP)
 - **Číslo verze vpravo nahoře** – odkaz na další projekty na [zelina.eu/projekty](https://zelina.eu/projekty.html)

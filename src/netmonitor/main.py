@@ -287,12 +287,21 @@ def main(argv=None) -> int:
             d = dialogs["speedtest"] = tools.SpeedTestDialog(ctrl)
         show_dialog(d)
 
+    def netscan_dialog():
+        from .gui.netscan_dialog import NetScanDialog
+        d = dialogs.get("netscan")
+        if d is None:
+            d = dialogs["netscan"] = NetScanDialog(ctrl)
+        d.prepare()
+        show_dialog(d)
+
     def tool(kind: str, tid: str):
         {"traceroute": traceroute, "wake": wake}.get(kind, lambda _t: speedtest())(tid)
 
     widget.open_traceroute.connect(traceroute)
     widget.wake_target.connect(wake)
     widget.open_speedtest.connect(speedtest)
+    widget.open_netscan.connect(netscan_dialog)
     widget.open_update.connect(update_dialog)
     widget.open_about.connect(about)
 

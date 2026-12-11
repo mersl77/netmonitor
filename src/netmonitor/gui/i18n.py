@@ -11,6 +11,7 @@ EN: dict[str, str] = {
     "SÍŤOVÉ INFORMACE": "NETWORK INFO",
     "Nastavení…": "Settings…",
     "Profil": "Profile",
+    "Skenovat síť…": "Scan network…",
     "Spravovat profily…": "Manage profiles…",
     "Historie…": "History…",
     "Nastavit IP adresu…": "Set IP address…",
