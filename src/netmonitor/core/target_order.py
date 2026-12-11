@@ -100,3 +100,19 @@ def section_of(items: list[PingTarget], tid: str) -> str | None:
         elif t.id == tid:
             return cur
     return None
+
+
+def append_to_section(items: list[PingTarget], new: PingTarget, section_id: str | None) -> list[PingTarget]:
+    """Přidá cíl na konec sekce; bez sekce za poslední cíl, který ještě nepatří do žádné sekce."""
+    out = list(items)
+    if section_id is not None:
+        try:
+            i = index_of(out, section_id)
+        except KeyError:
+            i = -1
+        if i >= 0 and out[i].is_section:
+            out.insert(block_range(out, i)[1], new)
+            return out
+    first_section = next((k for k, t in enumerate(out) if t.is_section), len(out))
+    out.insert(first_section, new)
+    return out

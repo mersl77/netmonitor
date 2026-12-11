@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netmonitor"
-version = "1.4.4"
+version = "1.4.5"
 description = "NetMonitor – nativní desktopový widget pro sledování sítě a dostupnosti cílů (ICMP)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -32,6 +32,7 @@ netmonitor = [
     "resources/fonts/*.ttf",
     "resources/fonts/OFL-*.txt",
     "resources/icons/*.png",
+    "resources/oui/*.gz",
     "resources/icons/*.ico",
     "resources/icons/*.icns",
 ]
