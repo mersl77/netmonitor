@@ -6,6 +6,7 @@ Nic se neodesílá mimo zvolený rozsah adres.
 """
 from __future__ import annotations
 
+import codecs
 import gzip
 import ipaddress
 import logging
@@ -255,12 +256,25 @@ def netbios_name(ip: str, timeout: float = NAME_TIMEOUT_S) -> str:
         return ""
 
 
+def decode_idn(name: str) -> str:
+    """xn--brna-dvr… → brána-dvr…: názvy s diakritikou jsou v DNS uložené jako punycode."""
+    labels = []
+    for label in name.split("."):
+        if label.lower().startswith("xn--"):
+            try:
+                label = codecs.decode(label[4:].encode("ascii"), "punycode")
+            except (UnicodeError, ValueError):
+                pass
+        labels.append(label)
+    return ".".join(labels)
+
+
 def reverse_dns(ip: str) -> str:
     try:
         name = socket.gethostbyaddr(ip)[0]
     except (OSError, UnicodeError):
         return ""
-    return "" if name == ip else name.rstrip(".")
+    return "" if name == ip else decode_idn(name.rstrip("."))
 
 
 def host_name(ip: str) -> str:

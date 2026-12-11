@@ -1,5 +1,9 @@
 # Změny
 
+## 1.4.6
+- Skenovat síť: šířky sloupců se po skenu přizpůsobí obsahu (MAC, „tento počítač“, dlouhé názvy); názvy s diakritikou se z DNS zobrazí čitelně místo `xn--…`.
+- Odezva pod 1 ms (Windows ji hlásí jako 0) se zobrazuje jako „<1 ms“ místo „0.00 ms“, ve skenu i ve widgetu.
+
 ## 1.4.5
 - **Skenovat síť**: nová položka v menu widgetu i ikony v liště. Rozsah se předvyplní podle aktivní síťové karty (např. 192.168.1.0/24) a jde přepsat (rozsah 192.168.1.10-50 nebo jedna adresa). U každého zařízení ukáže IP, název (DNS / NetBIOS), MAC, výrobce (offline databáze IEEE), odezvu a běžné otevřené porty; najde i zařízení, která neodpovídají na ping. Zařízení jde přidat jako ping cíl do vybrané sekce (i s MAC pro Wake-on-LAN), otevřít v prohlížeči, zkopírovat nebo uložit jako CSV.
 - Linux: prázdné SSID z `iw` nepřebírá další řádek; tip k `ping_group_range` vysvětluje dopad. Vydání: doplnění chybějící platformy staví z commitu tagu. Opravy od Daniela Lošáka (#46–#48).

@@ -204,3 +204,24 @@ def test_dialog_scans_adds_targets_and_exports(ctrl, monkeypatch, qapp):
     d.start()
     assert "nejvýš" in d.status.text() and not d.busy()
     d.close()
+
+
+def test_idn_names_rtt_below_1ms_and_column_widths(ctrl, qapp, monkeypatch):
+    from netmonitor.gui.netscan_dialog import NetScanDialog
+    from netmonitor.gui.ping_panel import fmt_rtt
+    assert netscan.decode_idn("xn--brna-dvr-g6-turret-zrb.lan") == "brána-dvr-g6-turret.lan"
+    assert netscan.decode_idn("nas.lan") == "nas.lan" and netscan.decode_idn("xn--zzz-!!.lan") == "xn--zzz-!!.lan"
+    monkeypatch.setattr(netscan.socket, "gethostbyaddr", lambda ip: ("xn--brna-dvr-g6-turret-zrb.lan.", [], [ip]))
+    assert netscan.reverse_dns("192.168.14.124") == "brána-dvr-g6-turret.lan"
+    assert fmt_rtt(0.0) == "<1 ms" and fmt_rtt(0.06) == "0.06 ms" and fmt_rtt(4.7) == "4.7 ms"
+    d = NetScanDialog(ctrl)
+    d._host(netscan.Host("192.168.14.64", 0.0, "E8:9C:25:DA:A4:11", "ASUSTek COMPUTER", "HerniRyzen", (445,),
+                         is_self=True))
+    d._host(netscan.Host("192.168.14.65", 1.1, "1C:0B:8B:CA:CD:22", "Ubiquiti"))
+    d._done(netscan.ScanStats(total=2, phase="done"))
+    assert d.table.item(0, 4).text() == "<1 ms"
+    assert "<1;" in d.csv_text().splitlines()[1]
+    fm = d.table.fontMetrics()
+    for col in (0, 2):
+        assert d.table.columnWidth(col) >= fm.horizontalAdvance(d.table.item(0, col).text())
+    d.close()

@@ -36,6 +36,9 @@ ERR_DESC = {
 def fmt_rtt(v: float | None) -> str:
     if v is None:
         return "–"
+    if v <= 0:
+        # Windows (IcmpSendEcho) hlásí celé milisekundy; 0 = odpověď rychlejší než 1 ms.
+        return "<1 ms"
     if v < 10:
         return f"{v:.1f} ms" if v >= 0.1 else f"{v:.2f} ms"
     return f"{v:.0f} ms"

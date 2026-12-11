@@ -84,7 +84,7 @@ class NetScanDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(True)
         self.table.setSortingEnabled(True)
         self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
@@ -252,6 +252,7 @@ class NetScanDialog(QDialog):
             self.bar.setValue(int(600 * stats.pinged / stats.total))
             self.status.setText(f"Pinguji… {stats.pinged}/{stats.total}, nalezeno {len(self.hosts)}")
         elif stats.phase == "arp":
+            self.fit_columns()
             self.bar.setValue(600)
             self.status.setText("Čtu tabulku ARP (MAC adresy)…")
         elif stats.phase == "details" and stats.detail_total:
@@ -259,9 +260,17 @@ class NetScanDialog(QDialog):
             what = "názvy a porty" if self.ports.isChecked() else "názvy"
             self.status.setText(f"Zjišťuji {what}… nalezeno {stats.alive} zařízení")
 
+    def fit_columns(self) -> None:
+        """Šířky podle obsahu (MAC, „tento počítač“, dlouhé názvy); poslední sloupec vyplní zbytek."""
+        header = self.table.horizontalHeader()
+        for col in range(len(COLS) - 1):
+            self.table.resizeColumnToContents(col)
+            header.resizeSection(col, min(header.sectionSize(col) + 12, 320))
+
     def _done(self, stats: netscan.ScanStats) -> None:
         self._thread = None
         self.btn_run.setEnabled(True)
+        self.fit_columns()
         silent = sum(1 for h in self.hosts.values() if h.rtt_ms is None)
         if stats.phase == "error":
             self.status.setText(f"<span style='color:#ff6b78'>✖ {'; '.join(stats.errors)}</span>")
@@ -318,7 +327,8 @@ class NetScanDialog(QDialog):
             QDesktopServices.openUrl(QUrl(url))
 
     def _rows(self, hosts: list[netscan.Host]) -> list[list[str]]:
-        return [[h.ip, h.name, h.mac, h.vendor, "" if h.rtt_ms is None else f"{h.rtt_ms:.1f}", h.ports_text]
+        return [[h.ip, h.name, h.mac, h.vendor,
+                 "" if h.rtt_ms is None else "<1" if h.rtt_ms <= 0 else f"{h.rtt_ms:.1f}", h.ports_text]
                 for h in sorted(hosts, key=lambda h: h.sort_key)]
 
     def copy_selected(self) -> None:
