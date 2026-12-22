@@ -366,6 +366,17 @@ def windows_arp_probe(ip: str) -> str | None:
 _NEIGH = re.compile(r"^(?P<ip>(?:\d{1,3}\.){3}\d{1,3})\s.*?(?:lladdr\s+(?P<mac>\S+)\s.*?)?(?P<state>[A-Z]+)\s*$")
 LIVE_STATES = {"REACHABLE", "PERMANENT", "NOARP"}
 PENDING_STATES = {"DELAY", "PROBE", "STALE"}
+INCOMPLETE_WAIT_S = 4.0                  # první ARP dotazy jádro obvykle uzavře asi za 3 s
+
+
+def _neighbor_priority(mac: str, state: str) -> int:
+    if mac and state in LIVE_STATES:
+        return 3
+    if state in PENDING_STATES:
+        return 2
+    if state == "INCOMPLETE":
+        return 1
+    return 0
 
 
 def parse_neighbors(text: str) -> dict[str, tuple[str, str]]:
@@ -383,7 +394,10 @@ def parse_neighbors(text: str) -> dict[str, tuple[str, str]]:
                     mac = format_mac(raw)
             except ValueError:
                 pass
-        out[m.group("ip")] = (mac, m.group("state"))
+        ip, state = m.group("ip"), m.group("state")
+        # Stejná IP může být na Ethernetu i Wi-Fi. Přednost má potvrzená MAC, pak probíhající ověření.
+        if ip not in out or _neighbor_priority(mac, state) > _neighbor_priority(*out[ip]):
+            out[ip] = (mac, state)
     return out
 
 
@@ -453,7 +467,9 @@ def scan(addresses: Iterable[str], ping: Callable[[str, float], float | None],
         arp_probe = default_arp_probe()
     if neighbors == "auto":
         neighbors = default_neighbors()
-    net = ipaddress.IPv4Network(local_net, strict=False) if isinstance(local_net, str) and local_net else local_net
+    net = local_net or None
+    if isinstance(net, str):
+        net = ipaddress.IPv4Network(net, strict=False)
 
     def is_local(ip: str) -> bool:
         return net is not None and ipaddress.IPv4Address(ip) in net
@@ -510,7 +526,7 @@ def scan(addresses: Iterable[str], ping: Callable[[str, float], float | None],
     elif local_silent and callable(neighbors) and (table := neighbors()) is not None:
         # Linux: ping vyvolal ARP. Čekáme, až jádro ověří i staré záznamy (DELAY/PROBE → REACHABLE/FAILED).
         waiting = set(local_silent)
-        deadline = neighbor_wait_s
+        waited = 0.0
         while waiting:
             for ip in list(waiting):
                 mac, state = table.get(ip, ("", "FAILED"))
@@ -518,12 +534,15 @@ def scan(addresses: Iterable[str], ping: Callable[[str, float], float | None],
                     macs[ip] = mac
                     update(ip, mac=mac, vendor=vendor_for(mac), via="arp")
                     waiting.discard(ip)
+                elif state == "INCOMPLETE" and waited < INCOMPLETE_WAIT_S:
+                    continue
                 elif state not in PENDING_STATES:
                     waiting.discard(ip)
-            if not waiting or deadline <= 0 or cancelled():
+            if not waiting or waited >= neighbor_wait_s or cancelled():
                 break
-            sleep(1.0)
-            deadline -= 1.0
+            interval = min(1.0, neighbor_wait_s - waited)
+            sleep(interval)
+            waited += interval
             table = neighbors() or {}
         if cancelled():
             return stop()
