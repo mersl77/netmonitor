@@ -17,13 +17,14 @@ import struct
 import sys
 import threading
 import time
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, wait
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Callable, Iterable
 
 from ..utils.proc import run_cmd
+from ..utils.workers import DaemonPool
 from .network_info import InterfaceInfo
 from .wol import format_mac, parse_mac
 
@@ -407,13 +408,19 @@ class _Pool:
     """Pracovní vlákna, která při přerušení nečekají na rozběhnuté dotazy (DNS na Windows trvá i sekundy)."""
 
     def __init__(self, workers: int, name: str):
-        self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=name)
+        if workers < 1:
+            raise ValueError("Počet pracovních vláken musí být kladný.")
+        self.pool = DaemonPool(workers, name)
 
     def run(self, jobs: list, fn: Callable, cancelled: Callable[[], bool], on_result: Callable) -> bool:
         """Spustí fn(*job) pro každou úlohu; on_result(job, výsledek_nebo_None). False = přerušeno."""
-        futures = {self.pool.submit(fn, *job): job for job in jobs}
-        pending = set(futures)
+        futures = {}
         try:
+            for job in jobs:
+                if cancelled():
+                    return False
+                futures[self.pool.submit(partial(fn, *job))] = job
+            pending = set(futures)
             while pending:
                 if cancelled():
                     return False

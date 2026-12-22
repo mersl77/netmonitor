@@ -31,12 +31,12 @@ class DaemonPool:
         with self._lock:
             if self._shutdown:
                 raise RuntimeError("Pool je ukončen")
-            self._queue.put((future, fn))
             if len(self._threads) < self._max_workers:
                 worker = threading.Thread(target=self._work, daemon=True,
                                           name=f"{self._prefix}_{len(self._threads)}")
-                self._threads.append(worker)
                 worker.start()
+                self._threads.append(worker)
+            self._queue.put((future, fn))
         return future
 
     def _work(self) -> None:
