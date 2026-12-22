@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import threading
 from datetime import datetime
+from html import escape
 
 from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication
@@ -125,6 +126,7 @@ class NetScanDialog(QDialog):
         self.bar.setFixedHeight(6)
         v.addWidget(self.bar)
         self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.RichText)
         self.status.setProperty("hint", True)
         self.status.setWordWrap(True)
         v.addWidget(self.status)
@@ -256,7 +258,7 @@ class NetScanDialog(QDialog):
         try:
             addresses = netscan.parse_range(self.range.text())
         except ValueError as exc:
-            self.status.setText(f"<span style='color:#ff6b78'>✖ {exc}</span>")
+            self.status.setText(f"<span style='color:#ff6b78'>✖ {escape(str(exc))}</span>")
             return
         active = self._active()
         self_ip = next((ip for ip in (active.ipv4 if active else ()) if ip in set(addresses)), "")
@@ -358,9 +360,8 @@ class NetScanDialog(QDialog):
         self.btn_run.setEnabled(True)
         self.fit_columns()
         silent = sum(1 for h in self.hosts.values() if h.rtt_ms is None)
-        warn = (" <span style='color:#ffb454'>⚠ " + " ".join(stats.errors[:2]) + "</span>") if stats.errors else ""
         if stats.phase == "error":
-            self.status.setText(f"<span style='color:#ff6b78'>✖ {'; '.join(stats.errors)}</span>")
+            self.status.setText(f"<span style='color:#ff6b78'>✖ {escape('; '.join(stats.errors))}</span>")
         elif stats.phase == "cancelled":
             self.status.setText(f"Zastaveno. Nalezeno {len(self.hosts)} zařízení (přerušený sken se do historie "
                                 "neukládá).")
@@ -368,7 +369,8 @@ class NetScanDialog(QDialog):
             self.bar.setValue(1000)
             found = len(self.hosts)
             extra = f", z toho {silent} neodpovídá na ping (ověřeno přes ARP/TCP)" if silent else ""
-            summary = self._compare_with_history()
+            summary = escape(self._compare_with_history())
+            warn = f" <span style='color:#ffb454'>⚠ {escape(' '.join(stats.errors[:2]))}</span>" if stats.errors else ""
             self.status.setText(f"✔ Hotovo: {found} zařízení v {stats.total} adresách{extra}. {summary}{warn}")
         self._buttons()
 
@@ -405,12 +407,12 @@ class NetScanDialog(QDialog):
             text = f"zmizelo (naposledy {_when(change.last_seen)})"
         elif change.detail and change.status != netscan_history.GONE:
             text = f"{text} ({change.detail})"
-        cell.setText(text)
         if color:
             cell.setForeground(QColor(color))
         if change.status == netscan_history.GONE:
             for col in range(len(COLS)):
                 self.table.item(row, col).setForeground(QColor(color))
+        cell.setText(text)  # Při řazení podle změny se tím může celý řádek přesunout.
 
     def _apply_gone_visibility(self) -> None:
         for ip, change in self.changes.items():
@@ -421,7 +423,7 @@ class NetScanDialog(QDialog):
     def forget_history(self) -> None:
         text = self._scan_range or self.range.text()
         self.history.forget(text)
-        self.status.setText(f"Historie rozsahu {text.strip()} smazána. Příští sken bude brán jako první.")
+        self.status.setText(f"Historie rozsahu {escape(text.strip())} smazána. Příští sken bude brán jako první.")
 
     # ------------------------------------------------------------------ akce
     def selected_hosts(self) -> list[netscan.Host]:
@@ -459,7 +461,7 @@ class NetScanDialog(QDialog):
             parts.append(f"Přidáno do ping cílů: {', '.join(added)}")
         if skipped:
             parts.append(f"už v seznamu: {', '.join(skipped)}")
-        self.status.setText(". ".join(parts) + ".")
+        self.status.setText(escape(". ".join(parts) + "."))
 
     def open_web(self) -> None:
         hosts = self.selected_hosts()
@@ -499,9 +501,9 @@ class NetScanDialog(QDialog):
             with open(path, "w", encoding="utf-8-sig", newline="") as f:
                 f.write(self.csv_text())
         except OSError as exc:
-            self.status.setText(f"<span style='color:#ff6b78'>✖ Nelze uložit: {exc}</span>")
+            self.status.setText(f"<span style='color:#ff6b78'>✖ Nelze uložit: {escape(str(exc))}</span>")
             return
-        self.status.setText(f"Uloženo: {path}")
+        self.status.setText(f"Uloženo: {escape(path)}")
 
     def _context_menu(self, pos) -> None:
         hosts = self.selected_hosts()

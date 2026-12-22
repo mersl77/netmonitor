@@ -54,6 +54,14 @@ def _host_from(d: dict) -> Host:
                 via="history")
 
 
+def _ips_by_mac(hosts: list[Host]) -> dict[str, set[str]]:
+    result: dict[str, set[str]] = {}
+    for h in hosts:
+        if h.mac:
+            result.setdefault(h.mac, set()).add(h.ip)
+    return result
+
+
 class History:
     def __init__(self, path: Path | None = None):
         self.path = path or data_dir() / FILE
@@ -86,25 +94,34 @@ class History:
         previous = [_host_from(d) for d in entry.get("hosts", [])]
         known = entry.get("known", {})                     # MAC → {"ip", "name", "last_seen"}
         prev_by_ip = {h.ip: h for h in previous}
-        prev_by_mac = {h.mac: h for h in previous if h.mac}
+        prev_by_mac = _ips_by_mac(previous)
+        moved: dict[str, str] = {}                        # nová IP → původní IP
+        for mac, ips in _ips_by_mac(hosts).items():
+            if mac in prev_by_mac:
+                added = ips - prev_by_mac[mac]
+                removed = prev_by_mac[mac] - ips
+                # Přesun lze přiřadit jen tehdy, když jedna IP přibyla a jedna zmizela.
+                if len(added) == len(removed) == 1:
+                    moved[added.pop()] = removed.pop()
         changes: dict[str, Change] = {}
-        current_macs = {h.mac for h in hosts if h.mac}
         current_ips = {h.ip for h in hosts}
         for h in hosts:
             before_ip = prev_by_ip.get(h.ip)
-            before_mac = prev_by_mac.get(h.mac) if h.mac else None
             if h.mac and before_ip and before_ip.mac and before_ip.mac != h.mac:
                 # Na stejné IP je jiné zařízení (výměna zařízení, DHCP, nebo podvržená odpověď ARP).
                 changes[h.ip] = Change(MAC_CHANGED, f"dříve MAC {before_ip.mac}")
-            elif before_mac and before_mac.ip != h.ip:
-                changes[h.ip] = Change(IP_CHANGED, f"dříve {before_mac.ip}")
+            elif h.ip in moved:
+                changes[h.ip] = Change(IP_CHANGED, f"dříve {moved[h.ip]}")
+            elif not before_ip and h.mac in prev_by_mac:
+                changes[h.ip] = Change(IP_CHANGED, "další adresa známého zařízení")
             elif before_ip or (h.mac and h.mac in known):
                 changes[h.ip] = Change(SAME)
             else:
                 changes[h.ip] = Change(NEW)
         gone = []
+        moved_from = set(moved.values())
         for h in previous:
-            if h.ip in current_ips or (h.mac and h.mac in current_macs):
+            if h.ip in current_ips or h.ip in moved_from:
                 continue
             gone.append(h)
             changes[h.ip] = Change(GONE, "nenalezeno", entry.get("time", ""))
